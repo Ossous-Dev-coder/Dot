@@ -1,0 +1,6 @@
+@Dot_HostAddress = http://localhost:5095
+
+GET {{Dot_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
