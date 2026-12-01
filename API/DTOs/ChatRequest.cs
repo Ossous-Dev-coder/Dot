@@ -2,5 +2,6 @@
 {
 	public class ChatRequest
 	{
+		public required List<ChatMessage> Messages { get; set; }
 	}
 }
