@@ -8,5 +8,10 @@ namespace Dot.Providers
 
 			IReadOnlyList<ChatMessage> messages, 
 			CancellationToken cancellationToken = default);
+
+		IAsyncEnumerable<ChatChunk> StreamResponseAsync(
+
+			IReadOnlyList<ChatMessage> messages,
+			CancellationToken cancellationToken = default);
 	}
 }

@@ -168,8 +168,36 @@
 .markdown :not(pre) > code { background: var(--color-raised); border-radius: 0.25rem; padding: 0.08em 0.25em; }
 .markdown blockquote { border-inline-start: 2px solid #8570aa; padding-inline-start: 0.75rem; color: var(--color-muted); }
 
-.loading-indicator, .chat-error p { display: flex; align-items: center; gap: 0.65rem; }
-.loading-indicator { color: var(--color-muted); font-size: 0.875rem; }
+.chat-error p { display: flex; align-items: center; gap: 0.65rem; }
+.thinking-panel { margin-bottom: 0.75rem; color: var(--color-muted); font-size: 0.875rem; }
+.thinking-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: fit-content;
+  min-height: 2.75rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.55rem;
+  background: var(--color-panel);
+  cursor: pointer;
+  list-style: none;
+}
+.thinking-panel summary::-webkit-details-marker { display: none; }
+.thinking-panel summary:hover { color: var(--color-foreground); }
+.thinking-panel summary:focus-visible, .thinking-text:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.thinking-chevron { flex: none; transition: rotate 160ms; }
+.thinking-panel[open] .thinking-chevron { rotate: 90deg; }
+.thinking-text {
+  max-height: 12rem;
+  overflow: auto;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.75rem;
+  border-inline-start: 2px solid var(--color-line);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
 .loading-dot { width: 0.55rem; aspect-ratio: 1; border-radius: 50%; background: var(--color-primary); animation: pulse 1.3s ease-in-out infinite alternate; }
 .chat-error { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem; padding: 0.65rem 0.8rem; border: 1px solid #633b47; border-radius: 0.8rem; background: #261a20; color: #ffd1db; }
 .chat-error svg { flex: none; }

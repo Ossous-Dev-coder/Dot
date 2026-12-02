@@ -16,8 +16,7 @@ namespace Dot.Controllers
 		}
 
 		[HttpPost]
-		[ProducesResponseType(StatusCodes.Status200OK)]
-		public async Task<ActionResult<ChatResponse>> Send([FromBody] ChatRequest request, CancellationToken cancellationToken)
+		public async Task<ActionResult<ChatResponse>> SendMessageAsync([FromBody] ChatRequest request, CancellationToken cancellationToken)
 		{
 			if (request.Messages == null || request.Messages.Count == 0)
 			{
@@ -28,5 +27,20 @@ namespace Dot.Controllers
 
 			return Ok(response);
 		}
+
+		[HttpPost("stream")]
+		public IResult StreamResponseAsync([FromBody] ChatRequest request, CancellationToken cancellationToken)
+		{
+			if (request.Messages == null || request.Messages.Count == 0)
+			{
+				return Results.BadRequest("Message cannot be empty.");
+			}
+
+			var chunks = _chatService.StreamResponseAsync(request, cancellationToken);
+
+			return TypedResults.ServerSentEvents(chunks);
+
+		}
+
 	}
 }

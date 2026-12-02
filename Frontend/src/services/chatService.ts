@@ -1,14 +1,36 @@
-import type { ChatMessage } from '../types/chat'
+import type { ChatChunk, ChatMessage } from '../types/chat'
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+const interrupted = 'Dot’s reply was interrupted. Try again.'
 
-export async function requestReply(messages: ChatMessage[], signal: AbortSignal): Promise<ChatMessage> {
+function parseChunk(data: string): ChatChunk {
+  const invalid = 'Dot sent an unreadable chat event. Try again.'
+  let chunk: Partial<ChatChunk> | null
+
+  try {
+    chunk = JSON.parse(data)
+  } catch (error) {
+    throw new Error(invalid, { cause: error })
+  }
+
+  if (
+    (chunk?.type !== 'thinking' && chunk?.type !== 'answer' && chunk?.type !== 'done')
+    || typeof chunk.content !== 'string'
+  ) throw new Error(invalid)
+
+  return { type: chunk.type, content: chunk.content }
+}
+
+export async function* streamReply(
+  messages: ChatMessage[],
+  signal: AbortSignal,
+): AsyncGenerator<ChatChunk> {
   let response: Response
   try {
-    response = await fetch(`${baseUrl}/api/chat`, {
+    response = await fetch(`${baseUrl}/api/chat/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages }),
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
       signal,
     })
   } catch (error) {
@@ -21,14 +43,49 @@ export async function requestReply(messages: ChatMessage[], signal: AbortSignal)
     throw new Error(`${detail} (HTTP ${response.status}). Try again.`)
   }
 
-  const payload = await response.json().catch((error: unknown) => {
-    throw new Error('Dot returned an unreadable response. Try again.', { cause: error })
-  }) as { message?: Partial<ChatMessage> } | null
-
-  const message = payload?.message
-  if (message?.role !== 'assistant' || typeof message.content !== 'string' || !message.content.trim()) {
-    throw new Error('Dot returned an empty or invalid reply. Try again.')
+  const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
+  if (!response.body || contentType !== 'text/event-stream') {
+    throw new Error('Dot did not return a chat stream. Try again.')
   }
 
-  return { role: message.role, content: message.content }
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buffer = ''
+  let data: string[] = []
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read().catch((error: unknown) => {
+        if (signal.aborted) throw error
+        throw new Error(interrupted, { cause: error })
+      })
+      signal.throwIfAborted()
+      if (done && !buffer.endsWith('\r')) break
+
+      buffer += value ?? ''
+      let lineEnd = /\r\n|[\r\n]/.exec(buffer)
+      while (lineEnd) {
+        const nextLine = lineEnd.index + lineEnd[0].length
+        // A trailing CR may be the first half of a CRLF split across reads.
+        if (!done && lineEnd[0] === '\r' && nextLine === buffer.length) break
+
+        const line = buffer.slice(0, lineEnd.index)
+        buffer = buffer.slice(nextLine)
+        if (line.startsWith('data:')) {
+          data.push(line.slice(5).replace(/^ /, ''))
+        } else if (line === '' && data.length) {
+          const chunk = parseChunk(data.join('\n'))
+          data = []
+          yield chunk
+          if (chunk.type === 'done') return
+        }
+        lineEnd = /\r\n|[\r\n]/.exec(buffer)
+      }
+      if (done) break
+    }
+    throw new Error(interrupted)
+  } finally {
+    // The terminal event can arrive before the connection closes.
+    void reader.cancel().catch(() => { /* The stream may already be errored or aborted. */ })
+    reader.releaseLock()
+  }
 }

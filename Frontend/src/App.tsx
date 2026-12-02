@@ -7,7 +7,7 @@ import { useChat } from './hooks/useChat'
 
 export default function App() {
   const [draft, setDraft] = useState('')
-  const { messages, pending, error, send, retry, reset } = useChat()
+  const { messages, liveReply, error, send, retry, reset } = useChat()
 
   function sendMessage(content: string) {
     if (send(content)) setDraft('')
@@ -23,12 +23,12 @@ export default function App() {
       <ChatHeader onReset={newChat} />
       <main className="chat-main" aria-label="Dot chat">
         {messages.length ? (
-          <MessageList messages={messages} pending={pending} error={error} onRetry={retry} />
+          <MessageList messages={messages} liveReply={liveReply} error={error} onRetry={retry} />
         ) : (
           <WelcomeScreen onPrompt={sendMessage} />
         )}
       </main>
-      <ChatInput value={draft} onChange={setDraft} onSend={() => sendMessage(draft)} blocked={pending || Boolean(error)} />
+      <ChatInput value={draft} onChange={setDraft} onSend={() => sendMessage(draft)} blocked={Boolean(liveReply || error)} />
     </div>
   )
 }

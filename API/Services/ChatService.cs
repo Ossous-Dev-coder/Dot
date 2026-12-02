@@ -27,5 +27,10 @@ namespace Dot.Services
 			
 			};
 		}
+
+		public IAsyncEnumerable<ChatChunk> StreamResponseAsync(ChatRequest request, CancellationToken cancellationToken = default)
+		{
+			return _aiProvider.StreamResponseAsync(request.Messages, cancellationToken);
+		}
 	}
 }
