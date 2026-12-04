@@ -10,9 +10,9 @@ const suggestions = [
 export function WelcomeScreen({ onPrompt }: { onPrompt: (prompt: string) => void }) {
   return (
     <section className="welcome">
-      <div className="hero-mark" aria-hidden="true"><span /></div>
+      <div className="hero-mark" aria-hidden="true" />
       <h1>Start with a <em>thought.</em></h1>
-      <p>Ask Dot to explain an idea, write a draft, or help you get unstuck.</p>
+      <p>Ask Popuq to explain an idea, write a draft, or help you get unstuck.</p>
       <div className="suggestions" aria-label="Suggested prompts">
         {suggestions.map(({ icon: Icon, label, prompt }) => (
           <button className="suggestion" type="button" key={label} onClick={() => onPrompt(prompt)}>

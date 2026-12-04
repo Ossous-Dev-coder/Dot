@@ -9,6 +9,8 @@ import { MessageList } from './components/chat/MessageList'
 import { WelcomeScreen } from './components/chat/WelcomeScreen'
 import { useChat } from './hooks/useChat'
 
+const narrowChat = '(width < 48rem)'
+
 type Session = 'checking' | 'unavailable' | 'signed-in' | 'signed-out' | 'expired'
 
 export default function App() {
@@ -75,36 +77,38 @@ function Chat({ onSessionExpired, onSignedOut }: { onSessionExpired: () => void;
   function sendMessage(content: string) {
     if (!signingOut && chat.send(content)) {
       setDraft('')
-      setHistoryOpen(false)
     }
   }
 
   function newChat() {
     chat.reset()
     setDraft('')
-    setHistoryOpen(false)
+    if (window.matchMedia(narrowChat).matches) setHistoryOpen(false)
   }
 
   function openChat(id: string) {
-    setHistoryOpen(false)
+    if (window.matchMedia(narrowChat).matches) setHistoryOpen(false)
     setDraft('')
     void chat.openConversation(id)
-    main.current?.focus()
+    requestAnimationFrame(() => main.current?.focus())
   }
 
   return (
-    <div className="app-shell">
-      <div>
-        <ChatHeader
-          onReset={newChat}
-          onSignOut={leaveChat}
-          signingOut={signingOut}
-          historyOpen={historyOpen}
-          onToggleHistory={() => setHistoryOpen(!historyOpen)}
-        />
-        {historyOpen && <ChatHistory activeId={chat.conversationId} onOpen={openChat} onSessionExpired={onSessionExpired} />}
-      </div>
-      <main ref={main} tabIndex={-1} className="chat-main" aria-label="Dot chat">
+    <div className={historyOpen ? 'app-shell history-open' : 'app-shell'}>
+      <ChatHeader
+        onReset={newChat}
+        onSignOut={leaveChat}
+        signingOut={signingOut}
+        historyOpen={historyOpen}
+        onToggleHistory={() => setHistoryOpen((open) => !open)}
+      />
+      <aside id="chat-history" className="chat-sidebar" aria-labelledby="chat-history-title" hidden={!historyOpen}>
+        <h2 id="chat-history-title" className="mb-3 px-2 text-sm font-semibold">Chats</h2>
+        {historyOpen && (
+          <ChatHistory activeId={chat.conversationId} replying={Boolean(liveReply)} onOpen={openChat} onSessionExpired={onSessionExpired} />
+        )}
+      </aside>
+      <main ref={main} tabIndex={-1} className="chat-main" aria-label="Popuq chat">
         {signOutError && <p role="alert" className="mx-auto mt-4 text-sm text-rose-200">{signOutError}</p>}
         {opening && <p role="status" className="mx-auto mt-4 text-sm">Opening chat…</p>}
         {openError && (

@@ -23,13 +23,13 @@ export function ChatMessage({ message, streaming = false }: { message: Message; 
   }
 
   const isThinking = streaming && !message.content
-  const label = isThinking ? 'Dot is thinking…' : 'Thinking'
+  const label = isThinking ? 'Popuq is thinking…' : 'Thinking'
 
   return (
-    <article className="message message-assistant" aria-label="Dot">
-      <span className="brand-mark" aria-hidden="true"><i /></span>
+    <article className="message message-assistant" aria-label="Popuq">
+      <span className="brand-mark" aria-hidden="true" />
       <div className="min-w-0">
-        <div className="assistant-name">Dot</div>
+        <div className="assistant-name">Popuq</div>
         {(isThinking || message.thinking) && (
           <details className="thinking-panel">
             <summary>
@@ -51,9 +51,9 @@ export function ChatMessage({ message, streaming = false }: { message: Message; 
           </div>
         )}
         {streaming ? (
-          <span className="sr-only" role="status">{isThinking ? label : 'Dot is writing…'}</span>
+          <span className="sr-only" role="status">{isThinking ? label : 'Popuq is writing…'}</span>
         ) : (
-          <Button className="mt-2 -ml-3.5 min-h-11" variant="ghost" onClick={() => void copy()} aria-label="Copy Dot response">
+          <Button className="mt-2 -ml-3.5 min-h-11" variant="ghost" onClick={() => void copy()} aria-label="Copy Popuq response">
             {copyStatus === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
             <span role="status">{copyStatus === 'copied' ? 'Copied' : copyStatus === 'failed' ? 'Copy failed' : 'Copy'}</span>
           </Button>

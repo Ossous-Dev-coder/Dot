@@ -33,8 +33,8 @@ export function ChatInput({ value, onChange, onSend, blocked }: ChatInputProps) 
   return (
     <footer className="composer">
       <form className="composer-form" onSubmit={submit}>
-        <label htmlFor="chat-input" className="sr-only">Message Dot</label>
-        <textarea ref={input} id="chat-input" rows={1} value={value} placeholder="Message Dot…"
+        <label htmlFor="chat-input" className="sr-only">Message Popuq</label>
+        <textarea ref={input} id="chat-input" rows={1} value={value} placeholder="Message Popuq…"
           onChange={(event) => onChange(event.target.value)} onKeyDown={handleKeyDown} aria-describedby="composer-hint" />
         <Button type="submit" size="icon" aria-label="Send message" title="Send message" disabled={blocked || !value.trim()}>
           <ArrowUp aria-hidden="true" />

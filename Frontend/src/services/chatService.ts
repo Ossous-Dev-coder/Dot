@@ -1,10 +1,10 @@
 import type { ChatChunk, ConversationSummary, ConversationTranscript, SendMessage } from '../types/chat'
 
 import { apiFetch, postJson, SessionExpiredError } from './api'
-const interrupted = 'Dot’s reply was interrupted. Try again.'
+const interrupted = 'Popuq’s reply was interrupted. Try again.'
 
 function parseChunk(data: string): ChatChunk {
-  const invalid = 'Dot sent an unreadable chat event. Try again.'
+  const invalid = 'Popuq sent an unreadable chat event. Try again.'
   let chunk: Partial<ChatChunk> | null
 
   try {
@@ -35,13 +35,13 @@ export async function* streamReply(
   if (response.status === 401) throw new SessionExpiredError()
 
   if (!response.ok) {
-    const detail = response.status >= 500 ? 'Dot is having trouble responding' : 'Dot could not accept this request'
+    const detail = response.status >= 500 ? 'Popuq is having trouble responding' : 'Popuq could not accept this request'
     throw new Error(`${detail} (HTTP ${response.status}). Try again.`)
   }
 
   const contentType = response.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()
   if (!response.body || contentType !== 'text/event-stream') {
-    throw new Error('Dot did not return a chat stream. Try again.')
+    throw new Error('Popuq did not return a chat stream. Try again.')
   }
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()

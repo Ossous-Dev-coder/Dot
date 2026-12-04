@@ -11,7 +11,7 @@ export async function apiFetch(path: string, options?: RequestInit) {
     })
   } catch (error) {
     if (options?.signal?.aborted) throw error
-    throw new Error('Could not reach Dot. Check your connection and try again.', { cause: error })
+    throw new Error('Could not reach Popuq. Check your connection and try again.', { cause: error })
   }
 }
 
@@ -19,7 +19,7 @@ export async function postJson(path: string, body?: unknown, signal?: AbortSigna
   const csrf = await apiFetch('/auth/csrf', { signal })
   if (!csrf.ok) throw new Error(`Could not prepare the request (HTTP ${csrf.status}). Try again.`)
   const { token } = await csrf.json()
-  if (typeof token !== 'string' || !token) throw new Error('Dot returned an invalid security token. Try again.')
+  if (typeof token !== 'string' || !token) throw new Error('Popuq returned an invalid security token. Try again.')
 
   const headers = new Headers({ Accept: accept, 'X-CSRF-TOKEN': token })
   if (body !== undefined) headers.set('Content-Type', 'application/json')

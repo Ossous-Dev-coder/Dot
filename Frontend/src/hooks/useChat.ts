@@ -49,7 +49,7 @@ export function useChat(onSessionExpired: () => void) {
         setLiveReply(reply)
       }
       if (activeRequest.current !== controller) return
-      setMessages([...history, { ...reply, content: reply.content || 'Dot returned an empty reply.' }])
+      setMessages([...history, { ...reply, content: reply.content || 'Popuq returned an empty reply.' }])
       setPending(null)
     } catch (cause) {
       if (activeRequest.current === controller) reportError(cause, setError)
@@ -74,7 +74,7 @@ export function useChat(onSessionExpired: () => void) {
       setConversationId(transcript.id)
       setMessages(transcript.turns.flatMap<ChatMessage>(({ prompt, answer }) => [
         { role: 'user', content: prompt },
-        ...(answer === null ? [] : [{ role: 'assistant' as const, content: answer || 'Dot returned an empty reply.' }]),
+        ...(answer === null ? [] : [{ role: 'assistant' as const, content: answer || 'Popuq returned an empty reply.' }]),
       ]))
       const lastTurn = transcript.turns.at(-1)
       if (lastTurn?.answer === null) {

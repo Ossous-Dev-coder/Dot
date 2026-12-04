@@ -7,8 +7,9 @@ import { Button } from '../ui/button'
 type HistoryPage = { items: ConversationSummary[] } | { error: string }
 const pageSize = 25
 
-export function ChatHistory({ activeId, onOpen, onSessionExpired }: {
+export function ChatHistory({ activeId, replying, onOpen, onSessionExpired }: {
   activeId: string | null
+  replying: boolean
   onOpen: (id: string) => void
   onSessionExpired: () => void
 }) {
@@ -29,7 +30,7 @@ export function ChatHistory({ activeId, onOpen, onSessionExpired }: {
       },
     )
     return () => controller.abort()
-  }, [attempt, offset, onSessionExpired])
+  }, [attempt, offset, onSessionExpired, replying])
 
   function changePage(nextOffset: number) {
     setPage(null)
@@ -37,7 +38,7 @@ export function ChatHistory({ activeId, onOpen, onSessionExpired }: {
   }
 
   return (
-    <section id="chat-history" aria-label="Chat history" className="mx-auto w-full max-w-3xl shrink-0 border-b border-white/10 px-4 py-3">
+    <>
       {!page && <p role="status" className="text-sm">Loading chat history…</p>}
       {page && 'error' in page && (
         <div className="flex flex-wrap items-center gap-3">
@@ -48,13 +49,13 @@ export function ChatHistory({ activeId, onOpen, onSessionExpired }: {
       {page && 'items' in page && (
         <>
           {!page.items.length && <p className="text-sm">{offset ? 'No more chats.' : 'No saved chats yet.'}</p>}
-          <ul className="max-h-[30dvh] space-y-1 overflow-y-auto">
+          <ul className="space-y-1">
             {page.items.map(({ id, firstPrompt }) => (
               <li key={id}>
                 <Button
                   variant={activeId === id ? 'outline' : 'ghost'}
                   aria-current={activeId === id ? 'true' : undefined}
-                  className="w-full min-w-0 justify-start"
+                  className="min-h-11 w-full min-w-0 justify-start"
                   onClick={() => onOpen(id)}
                 >
                   <span className="truncate">{firstPrompt || 'Untitled chat'}</span>
@@ -70,6 +71,6 @@ export function ChatHistory({ activeId, onOpen, onSessionExpired }: {
           )}
         </>
       )}
-    </section>
+    </>
   )
 }

@@ -5,7 +5,7 @@ export async function isSignedIn(signal?: AbortSignal) {
   if (response.status === 401) return false
   if (!response.ok) throw new Error(`Could not check your session (HTTP ${response.status}). Try again.`)
   const user = await response.json()
-  if (typeof user?.id !== 'string') throw new Error('Dot returned an invalid session response. Try again.')
+  if (typeof user?.id !== 'string') throw new Error('Popuq returned an invalid session response. Try again.')
   return true
 }
 
@@ -22,7 +22,7 @@ export async function submitCredentials(mode: 'login' | 'register', email: strin
     if (errors.length) throw new Error(errors.join(' '))
     if (typeof problem?.message === 'string') throw new Error(problem.message)
   }
-  throw new Error(`Dot could not complete the request (HTTP ${response.status}). Try again.`)
+  throw new Error(`Popuq could not complete the request (HTTP ${response.status}). Try again.`)
 }
 
 export async function signOut() {

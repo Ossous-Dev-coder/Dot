@@ -81,7 +81,7 @@ test('rejects a stream that closes before its done event', async (context) => {
 
 test('reports connection failures', async (context) => {
   context.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Network error') })
-  await assert.rejects(readReply(), /Could not reach Dot/)
+  await assert.rejects(readReply(), /Could not reach Popuq/)
 })
 
 test('tells the chat UI when the session expires', async (context) => {

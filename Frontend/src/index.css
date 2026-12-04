@@ -2,14 +2,15 @@
 @import "highlight.js/styles/github-dark.css";
 
 @theme {
-  --color-background: #111214;
-  --color-panel: #191a1e;
-  --color-raised: #222329;
-  --color-line: #2e3037;
-  --color-foreground: #f2eff6;
-  --color-muted: #a8a5b1;
-  --color-primary: #c0a7ff;
-  --color-primary-foreground: #191125;
+  --color-background: #101010;
+  --color-panel: #191817;
+  --color-raised: #242220;
+  --color-line: #393531;
+  --color-foreground: #F5F2EE;
+  --color-muted: #AAA39C;
+  --color-primary: #FF6200;
+  --color-primary-foreground: var(--color-background);
+  --color-input-border: color-mix(in srgb, var(--color-muted) 52%, var(--color-line));
 }
 
 :root {
@@ -22,25 +23,52 @@
 .app-shell {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "header" "chat" "composer";
   height: 100dvh;
 }
 
+.chat-sidebar {
+  grid-area: sidebar;
+  min-inline-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem;
+  background: var(--color-panel);
+}
+
+@media (width < 48rem) {
+  .history-open { grid-template-areas: "header" "sidebar" "."; }
+  .history-open > :is(.chat-main, .composer) { display: none; }
+}
+
+@media (width >= 48rem) {
+  .history-open {
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-areas: "header header" "sidebar chat" "sidebar composer";
+  }
+
+  .chat-sidebar { border-inline-end: 1px solid var(--color-line); }
+}
+
 .app-header {
+  grid-area: header;
+  flex-wrap: wrap;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
   padding: max(0.85rem, env(safe-area-inset-top)) max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-right)) 0.85rem max(clamp(1rem, 4vw, 3.5rem), env(safe-area-inset-left));
-  border-bottom: 1px solid #232429;
+  border-bottom: 1px solid var(--color-line);
 }
 
 .brand { display: flex; align-items: center; font-size: 1.26rem; font-weight: 720; letter-spacing: -0.06em; }
 .brand-period { color: var(--color-primary); }
-.brand-mark { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 0.65rem; border: 1px solid #382e50; background: #262138; }
+.brand-mark { flex: none; width: 2rem; height: 2rem; border-radius: 0.65rem; border: 1px solid var(--color-line); background: var(--color-raised) url("/popuq-logo.png") center / contain no-repeat; }
 .brand .brand-mark { margin-right: 0.65rem; }
-.brand-mark i { width: 0.65rem; aspect-ratio: 1; border-radius: 50%; background: var(--color-primary); }
 
 .chat-main {
+  grid-area: chat;
   overflow-y: auto;
   scroll-behavior: smooth;
   display: flex;
@@ -63,18 +91,10 @@
   width: 4.65rem;
   aspect-ratio: 1;
   margin: 0 auto 1.45rem;
-  border: 1px solid #453a5e;
+  border: 1px solid var(--color-line);
   border-radius: 1.4rem;
-  background: linear-gradient(150deg, #302645, #201a2e);
-  box-shadow: 0 12px 48px #8f63eb21, inset 0 1px #ffffff14;
-}
-
-.hero-mark span {
-  width: 1.46rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 26%, #ede1ff, #b18bff 71%);
-  box-shadow: 0 0 22px #b08aff65;
+  background: url("/popuq-logo.png") center / contain no-repeat, linear-gradient(150deg, var(--color-raised), var(--color-panel));
+  box-shadow: 0 12px 48px color-mix(in oklab, var(--color-primary) 13%, transparent), inset 0 1px #ffffff14;
 }
 
 .welcome h1 {
@@ -120,12 +140,13 @@
   transition: background 160ms, border-color 160ms;
 }
 
-.suggestion:hover { background: var(--color-raised); border-color: #554764; }
+.suggestion:hover { background: var(--color-raised); border-color: var(--color-muted); }
 .suggestion:focus-visible, .markdown :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
-.suggestion-icon { display: grid; place-items: center; width: 1.9rem; aspect-ratio: 1; border-radius: 0.5rem; background: #262138; color: var(--color-primary); }
+.suggestion-icon { display: grid; place-items: center; width: 1.9rem; aspect-ratio: 1; border-radius: 0.5rem; background: var(--color-raised); color: var(--color-primary); }
 .suggestion-arrow { color: var(--color-muted); }
 
 .composer {
+  grid-area: composer;
   width: min(100%, 51rem);
   margin-inline: auto;
   padding: 0.8rem max(1rem, env(safe-area-inset-left), env(safe-area-inset-right)) max(0.8rem, env(safe-area-inset-bottom));
@@ -136,13 +157,13 @@
   gap: 0.65rem;
   align-items: end;
   padding: 0.55rem;
-  background: var(--color-panel);
-  border: 1px solid #363740;
+  background: var(--color-raised);
+  border: 1px solid var(--color-input-border);
   border-radius: 1rem;
   box-shadow: 0 8px 28px #0003;
 }
 
-.composer-form:focus-within { border-color: #8570aa; }
+.composer-form:focus-within { border-color: var(--color-primary); }
 .composer textarea { flex: 1; min-width: 0; min-height: 2.75rem; resize: none; padding: 0.65rem 0.6rem; outline: none; line-height: 1.45; }
 .composer textarea::placeholder { color: var(--color-muted); }
 .composer-hint { margin-top: 0.55rem; color: var(--color-muted); text-align: center; font-size: 0.72rem; }
@@ -150,7 +171,7 @@
 
 .transcript { width: min(100%, 49rem); margin-inline: auto; padding-block: 2rem 1rem; }
 .message { min-width: 0; overflow-wrap: anywhere; margin-bottom: 1.25rem; animation: appear 200ms ease-out both; }
-.message-user { width: fit-content; max-width: min(85%, 37rem); margin-left: auto; background: #282331; border: 1px solid #3b3248; border-radius: 1rem 1rem 0.3rem 1rem; padding: 0.7rem 1rem; white-space: pre-wrap; }
+.message-user { width: fit-content; max-width: min(85%, 37rem); margin-left: auto; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 1rem 1rem 0.3rem 1rem; padding: 0.7rem 1rem; white-space: pre-wrap; }
 .message-assistant { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 0.75rem; }
 .assistant-name { font-size: 0.85rem; font-weight: 700; padding-block: 0.35rem 0.6rem; }
 
@@ -163,10 +184,10 @@
 .markdown ol { list-style: decimal; }
 .markdown ul { list-style: disc; }
 .markdown a { color: var(--color-primary); text-decoration: underline; }
-.markdown pre { overflow-x: auto; padding: 0.9rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: #16171b; font-size: 0.85rem; }
+.markdown pre { overflow-x: auto; padding: 0.9rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-panel); font-size: 0.85rem; }
 .markdown pre code.hljs { padding: 0; background: transparent; }
 .markdown :not(pre) > code { background: var(--color-raised); border-radius: 0.25rem; padding: 0.08em 0.25em; }
-.markdown blockquote { border-inline-start: 2px solid #8570aa; padding-inline-start: 0.75rem; color: var(--color-muted); }
+.markdown blockquote { border-inline-start: 2px solid var(--color-primary); padding-inline-start: 0.75rem; color: var(--color-muted); }
 
 .chat-error p { display: flex; align-items: center; gap: 0.65rem; }
 .thinking-panel { margin-bottom: 0.75rem; color: var(--color-muted); font-size: 0.875rem; }
