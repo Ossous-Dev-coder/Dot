@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const vite = await createServer({ server: { middlewareMode: true } })
 after(() => vite.close())
 
-const { streamReply } = await vite.ssrLoadModule('/src/services/chatService.ts')
+const { createConversation, getConversation, listConversations, streamReply } = await vite.ssrLoadModule('/src/services/chatService.ts')
 const { SessionExpiredError } = await vite.ssrLoadModule('/src/services/api.ts')
 const { isSignedIn, submitCredentials, signOut } = await vite.ssrLoadModule('/src/services/authService.ts')
 
@@ -16,16 +16,13 @@ function mockProtectedFetch(context, handler) {
   })
 }
 
-const history = [
-  { role: 'user', content: 'First question' },
-  { role: 'assistant', content: 'First answer', thinking: 'Only shown in the UI' },
-  { role: 'user', content: 'Follow-up' },
-]
+const conversationId = '1ae2eeec-0782-4640-97ca-257bd61e55a2'
+const message = { requestId: '4f351ad5-d81e-4254-a748-6225d3c9f604', content: 'Follow-up' }
 const signal = new AbortController().signal
 
 async function readReply(replySignal = signal) {
   const result = []
-  for await (const chunk of streamReply(history, replySignal)) result.push(chunk)
+  for await (const chunk of streamReply(conversationId, message, replySignal)) result.push(chunk)
   return result
 }
 
@@ -33,7 +30,7 @@ function events(body) {
   return new Response(body, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8' } })
 }
 
-test('streams fragmented SSE, including UTF-8 and CRLF, and sends answer-only history', async (context) => {
+test('streams fragmented SSE, including UTF-8 and CRLF, and sends only the new prompt', async (context) => {
   const bytes = new TextEncoder().encode(
     ': keepalive\r\n\r\ndata: {"type":"thinking",\r\ndata: "content":"café"}\r\n\r\n'
     + 'data: {"type":"answer","content":"Follow-up answer"}\n\n'
@@ -55,13 +52,13 @@ test('streams fragmented SSE, including UTF-8 and CRLF, and sends answer-only hi
   ])
   assert.equal(cancelled, true)
   const [url, options] = fetch.mock.calls[1].arguments
-  assert.match(url, /\/api\/chat\/stream$/)
+  assert.ok(url.endsWith(`/api/conversations/${conversationId}/messages/stream`))
   assert.match(fetch.mock.calls[0].arguments[0], /\/api\/auth\/csrf$/)
   assert.equal(options.method, 'POST')
   assert.equal(options.credentials, 'include')
   assert.equal(options.headers.get('X-CSRF-TOKEN'), 'request-token')
   assert.equal(options.signal, signal)
-  assert.deepEqual(JSON.parse(options.body), { messages: history.map(({ role, content }) => ({ role, content })) })
+  assert.deepEqual(JSON.parse(options.body), message)
 })
 
 test('reports upstream failures with their HTTP status', async (context) => {
@@ -129,4 +126,41 @@ test('surfaces registration validation and refuses to post without a CSRF token'
   fetch.mock.mockImplementation(async () => Response.json({}))
   await assert.rejects(readReply(), /invalid security token/)
   assert.equal(fetch.mock.callCount(), 3)
+})
+
+// The server owns the transcript. Each send includes only the new prompt and its request ID.
+test('creates, lists, and opens saved conversations', async (context) => {
+  const summary = { id: conversationId, updatedAt: '2026-12-04T00:00:00Z', firstPrompt: 'Follow-up' }
+  const transcript = { id: conversationId, updatedAt: summary.updatedAt, turns: [
+    { requestId: message.requestId, prompt: message.content, answer: null },
+  ] }
+  mockProtectedFetch(context, async (url, options) => {
+    assert.equal(options.signal, signal)
+    assert.equal(options.credentials, 'include')
+    if (options.method === 'POST') {
+      assert.match(url, /\/api\/conversations$/)
+      assert.equal(options.headers.get('X-CSRF-TOKEN'), 'request-token')
+      return Response.json({ ...summary, firstPrompt: null }, { status: 201 })
+    }
+    if (url.endsWith('/api/conversations?offset=25&limit=25')) {
+      assert.equal(options.cache, 'no-store')
+      return Response.json([summary])
+    }
+    assert.ok(url.endsWith(`/api/conversations/${conversationId}`))
+    return Response.json(transcript)
+  })
+
+  assert.equal((await createConversation(signal)).id, conversationId)
+  assert.deepEqual(await listConversations(25, 25, signal), [summary])
+  assert.deepEqual(await getConversation(conversationId, signal), transcript)
+})
+
+test('reports stream errors and keeps the same request ID on retry', async (context) => {
+  let reply = 'data: {"type":"error","content":"Retry this turn."}\n\n'
+  const fetch = mockProtectedFetch(context, async () => events(reply))
+  await assert.rejects(readReply(), /Retry this turn/)
+  reply = 'data: {"type":"answer","content":"Saved reply"}\n\ndata: {"type":"done","content":""}\n\n'
+  assert.equal((await readReply())[0].content, 'Saved reply')
+  assert.deepEqual(JSON.parse(fetch.mock.calls[1].arguments[1].body), message)
+  assert.deepEqual(JSON.parse(fetch.mock.calls[3].arguments[1].body), message)
 })

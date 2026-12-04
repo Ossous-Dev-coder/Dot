@@ -18,6 +18,7 @@ function Invoke-Api {
         [string] $CsrfToken
     )
 
+    [void] $session.Headers.Remove('X-CSRF-TOKEN')
     $request = @{
         Uri = [uri]::new($BaseUrl, $Path)
         Method = $Method
@@ -65,6 +66,29 @@ if ($rejectedChat.Content -notmatch 'Message cannot be empty') {
     throw 'The authenticated stream request did not reach chat input validation.'
 }
 
+$null = Invoke-Api /api/conversations 400 POST
+$conversation = (Invoke-Api /api/conversations 201 POST @{} $csrf.token).Content | ConvertFrom-Json
+$conversationPath = "/api/conversations/$($conversation.id)"
+$transcript = (Invoke-Api $conversationPath 200).Content | ConvertFrom-Json
+$history = (Invoke-Api /api/conversations 200).Content | ConvertFrom-Json
+if (!$conversation.id -or $transcript.id -ne $conversation.id -or $transcript.turns.Count -ne 0 -or
+    $history.id -notcontains $conversation.id) {
+    throw 'The new conversation must appear in history and have an empty transcript.'
+}
+
 $null = Invoke-Api /api/auth/logout 204 POST @{} $csrf.token
 $null = Invoke-Api /api/auth/me 401
-Write-Output 'Authentication smoke test passed.'
+$otherCsrf = (Invoke-Api /api/auth/csrf 200).Content | ConvertFrom-Json
+$otherCredentials = @{ email = "dot-test-$([guid]::NewGuid().ToString('N'))@example.com"; password = $password }
+$null = Invoke-Api /api/auth/register 201 POST $otherCredentials $otherCsrf.token
+$null = Invoke-Api /api/auth/login 204 POST $otherCredentials $otherCsrf.token
+$otherCsrf = (Invoke-Api /api/auth/csrf 200).Content | ConvertFrom-Json
+$null = Invoke-Api $conversationPath 404
+$message = @{ requestId = [guid]::NewGuid(); content = 'Cross-account message' }
+$null = Invoke-Api "$conversationPath/messages" 404 POST $message $otherCsrf.token
+$null = Invoke-Api "$conversationPath/messages/stream" 404 POST $message $otherCsrf.token
+$otherHistory = (Invoke-Api /api/conversations 200).Content | ConvertFrom-Json
+if ($otherHistory.id -contains $conversation.id) {
+    throw 'Conversation history exposed a conversation from another account.'
+}
+Write-Output 'Authentication and conversation ownership smoke test passed.'

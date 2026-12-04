@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AuthForm } from './components/AuthForm'
 import { Button } from './components/ui/button'
 import { isSignedIn, signOut } from './services/authService'
 import { ChatHeader } from './components/chat/ChatHeader'
+import { ChatHistory } from './components/chat/ChatHistory'
 import { ChatInput } from './components/chat/ChatInput'
 import { MessageList } from './components/chat/MessageList'
 import { WelcomeScreen } from './components/chat/WelcomeScreen'
@@ -51,11 +52,15 @@ function Chat({ onSessionExpired, onSignedOut }: { onSessionExpired: () => void;
   const [draft, setDraft] = useState('')
   const [signingOut, setSigningOut] = useState(false)
   const [signOutError, setSignOutError] = useState('')
-  const { messages, liveReply, error, send, retry, reset, cancel } = useChat(onSessionExpired)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const main = useRef<HTMLElement>(null)
+  const chat = useChat(onSessionExpired)
+  const { messages, liveReply, error, opening, openError } = chat
 
   async function leaveChat() {
     if (signingOut) return
-    cancel()
+    chat.cancel()
+    setHistoryOpen(false)
     setSigningOut(true)
     setSignOutError('')
     try {
@@ -68,26 +73,53 @@ function Chat({ onSessionExpired, onSignedOut }: { onSessionExpired: () => void;
   }
 
   function sendMessage(content: string) {
-    if (!signingOut && send(content)) setDraft('')
+    if (!signingOut && chat.send(content)) {
+      setDraft('')
+      setHistoryOpen(false)
+    }
   }
 
   function newChat() {
-    reset()
+    chat.reset()
     setDraft('')
+    setHistoryOpen(false)
+  }
+
+  function openChat(id: string) {
+    setHistoryOpen(false)
+    setDraft('')
+    void chat.openConversation(id)
+    main.current?.focus()
   }
 
   return (
     <div className="app-shell">
-      <ChatHeader onReset={newChat} onSignOut={leaveChat} signingOut={signingOut} />
-      <main className="chat-main" aria-label="Dot chat">
+      <div>
+        <ChatHeader
+          onReset={newChat}
+          onSignOut={leaveChat}
+          signingOut={signingOut}
+          historyOpen={historyOpen}
+          onToggleHistory={() => setHistoryOpen(!historyOpen)}
+        />
+        {historyOpen && <ChatHistory activeId={chat.conversationId} onOpen={openChat} onSessionExpired={onSessionExpired} />}
+      </div>
+      <main ref={main} tabIndex={-1} className="chat-main" aria-label="Dot chat">
         {signOutError && <p role="alert" className="mx-auto mt-4 text-sm text-rose-200">{signOutError}</p>}
-        {messages.length ? (
-          <MessageList messages={messages} liveReply={liveReply} error={error} onRetry={() => { if (!signingOut) retry() }} />
+        {opening && <p role="status" className="mx-auto mt-4 text-sm">Opening chat…</p>}
+        {openError && (
+          <div className="mx-auto mt-4 flex flex-wrap items-center gap-3 px-4">
+            <p role="alert" className="text-sm text-rose-200">{openError.message}</p>
+            <Button variant="outline" disabled={signingOut} onClick={() => openChat(openError.id)}>Try again</Button>
+          </div>
+        )}
+        {!opening && !openError && (messages.length ? (
+          <MessageList messages={messages} liveReply={liveReply} error={error} onRetry={() => { if (!signingOut) chat.retry() }} />
         ) : (
           <WelcomeScreen onPrompt={sendMessage} />
-        )}
+        ))}
       </main>
-      <ChatInput value={draft} onChange={setDraft} onSend={() => sendMessage(draft)} blocked={Boolean(signingOut || liveReply || error)} />
+      <ChatInput value={draft} onChange={setDraft} onSend={() => sendMessage(draft)} blocked={Boolean(signingOut || opening || openError || liveReply || error)} />
     </div>
   )
 }

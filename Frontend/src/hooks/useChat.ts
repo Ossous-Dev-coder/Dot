@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { SessionExpiredError } from '../services/api'
-import { streamReply } from '../services/chatService'
-import type { ChatMessage } from '../types/chat'
+import { createConversation, getConversation, streamReply } from '../services/chatService'
+import type { ChatMessage, SendMessage } from '../types/chat'
 
 export function useChat(onSessionExpired: () => void) {
+  const [conversationId, setConversationId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [liveReply, setLiveReply] = useState<ChatMessage | null>(null)
+  const [pending, setPending] = useState<SendMessage | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
+  const [openError, setOpenError] = useState<{ id: string; message: string } | null>(null)
   const activeRequest = useRef<AbortController | null>(null)
 
   useEffect(() => () => {
@@ -14,18 +18,28 @@ export function useChat(onSessionExpired: () => void) {
     activeRequest.current = null
   }, [])
 
-  async function sendHistory(history: ChatMessage[]) {
+  function reportError(cause: unknown, showError: (message: string) => void) {
+    if (cause instanceof SessionExpiredError) onSessionExpired()
+    else showError(cause instanceof Error ? cause.message : 'Something went wrong. Try again.')
+  }
+
+  async function generate(message: SendMessage, history: ChatMessage[]) {
     if (activeRequest.current) return
 
     const controller = new AbortController()
     activeRequest.current = controller
     let reply: ChatMessage = { role: 'assistant', content: '', thinking: '' }
+    setPending(message)
     setMessages(history)
     setLiveReply(reply)
     setError(null)
 
     try {
-      for await (const chunk of streamReply(history, controller.signal)) {
+      const id = conversationId ?? (await createConversation(controller.signal)).id
+      if (activeRequest.current !== controller) return
+      setConversationId(id)
+
+      for await (const chunk of streamReply(id, message, controller.signal)) {
         if (activeRequest.current !== controller) return
         if (chunk.type === 'done') break
 
@@ -35,13 +49,10 @@ export function useChat(onSessionExpired: () => void) {
         setLiveReply(reply)
       }
       if (activeRequest.current !== controller) return
-      if (!reply.content.trim()) throw new Error('Dot returned an empty reply. Try again.')
-      setMessages([...history, reply])
-    } catch (error) {
-      if (activeRequest.current === controller) {
-        if (error instanceof SessionExpiredError) onSessionExpired()
-        else setError(error instanceof Error ? error.message : 'Something went wrong. Try again.')
-      }
+      setMessages([...history, { ...reply, content: reply.content || 'Dot returned an empty reply.' }])
+      setPending(null)
+    } catch (cause) {
+      if (activeRequest.current === controller) reportError(cause, setError)
     } finally {
       if (activeRequest.current === controller) {
         activeRequest.current = null
@@ -50,32 +61,68 @@ export function useChat(onSessionExpired: () => void) {
     }
   }
 
+  async function openConversation(id: string) {
+    reset()
+    const controller = new AbortController()
+    activeRequest.current = controller
+    setOpening(true)
+
+    try {
+      const transcript = await getConversation(id, controller.signal)
+      if (activeRequest.current !== controller) return
+
+      setConversationId(transcript.id)
+      setMessages(transcript.turns.flatMap<ChatMessage>(({ prompt, answer }) => [
+        { role: 'user', content: prompt },
+        ...(answer === null ? [] : [{ role: 'assistant' as const, content: answer || 'Dot returned an empty reply.' }]),
+      ]))
+      const lastTurn = transcript.turns.at(-1)
+      if (lastTurn?.answer === null) {
+        setPending({ requestId: lastTurn.requestId, content: lastTurn.prompt })
+        setError('This message has no saved reply. Try again.')
+      }
+    } catch (cause) {
+      if (activeRequest.current === controller) {
+        reportError(cause, (message) => setOpenError({ id, message }))
+      }
+    } finally {
+      if (activeRequest.current === controller) {
+        activeRequest.current = null
+        setOpening(false)
+      }
+    }
+  }
+
   function send(content: string) {
     const trimmed = content.trim()
-    if (!trimmed || activeRequest.current || error) return false
+    if (!trimmed || activeRequest.current || pending || openError) return false
 
-    void sendHistory([...messages, { role: 'user', content: trimmed }])
+    const message = { requestId: crypto.randomUUID(), content: trimmed }
+    void generate(message, [...messages, { role: 'user', content: trimmed }])
     return true
   }
 
   function retry() {
-    if (error) void sendHistory(messages)
+    if (pending && error) void generate(pending, messages)
   }
 
   function cancel() {
-    if (activeRequest.current) {
-      activeRequest.current.abort()
-      activeRequest.current = null
-      setLiveReply(null)
-      setError('Reply canceled. Try again.')
-    }
+    if (!activeRequest.current) return
+    activeRequest.current.abort()
+    activeRequest.current = null
+    setOpening(false)
+    setLiveReply(null)
+    if (pending) setError('Reply canceled. Try again.')
   }
 
   function reset() {
     cancel()
+    setConversationId(null)
     setMessages([])
+    setPending(null)
     setError(null)
+    setOpenError(null)
   }
 
-  return { messages, liveReply, error, send, retry, reset, cancel }
+  return { conversationId, messages, liveReply, error, opening, openError, openConversation, send, retry, reset, cancel }
 }

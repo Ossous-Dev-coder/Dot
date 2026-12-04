@@ -1,6 +1,6 @@
-import type { ChatChunk, ChatMessage } from '../types/chat'
+import type { ChatChunk, ConversationSummary, ConversationTranscript, SendMessage } from '../types/chat'
 
-import { postJson, SessionExpiredError } from './api'
+import { apiFetch, postJson, SessionExpiredError } from './api'
 const interrupted = 'Dot’s reply was interrupted. Try again.'
 
 function parseChunk(data: string): ChatChunk {
@@ -14,7 +14,7 @@ function parseChunk(data: string): ChatChunk {
   }
 
   if (
-    (chunk?.type !== 'thinking' && chunk?.type !== 'answer' && chunk?.type !== 'done')
+    (chunk?.type !== 'thinking' && chunk?.type !== 'answer' && chunk?.type !== 'done' && chunk?.type !== 'error')
     || typeof chunk.content !== 'string'
   ) throw new Error(invalid)
 
@@ -22,12 +22,13 @@ function parseChunk(data: string): ChatChunk {
 }
 
 export async function* streamReply(
-  messages: ChatMessage[],
+  conversationId: string,
+  message: SendMessage,
   signal: AbortSignal,
 ): AsyncGenerator<ChatChunk> {
   const response = await postJson(
-    '/chat/stream',
-    { messages: messages.map(({ role, content }) => ({ role, content })) },
+    `/conversations/${encodeURIComponent(conversationId)}/messages/stream`,
+    message,
     signal,
     'text/event-stream',
   )
@@ -70,6 +71,7 @@ export async function* streamReply(
         } else if (line === '' && data.length) {
           const chunk = parseChunk(data.join('\n'))
           data = []
+          if (chunk.type === 'error') throw new Error(chunk.content || interrupted)
           yield chunk
           if (chunk.type === 'done') return
         }
@@ -83,4 +85,26 @@ export async function* streamReply(
     void reader.cancel().catch(() => { /* The stream may already be errored or aborted. */ })
     reader.releaseLock()
   }
+}
+
+async function readConversationResponse<T>(response: Response, action: string): Promise<T> {
+  if (response.status === 401) throw new SessionExpiredError()
+  if (!response.ok) throw new Error(`Could not ${action} (HTTP ${response.status}). Try again.`)
+  return response.json()
+}
+
+export async function listConversations(offset: number, limit: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ offset: String(offset), limit: String(limit) })
+  const response = await apiFetch(`/conversations?${query}`, { signal, cache: 'no-store' })
+  return readConversationResponse<ConversationSummary[]>(response, 'load chat history')
+}
+
+export async function getConversation(id: string, signal: AbortSignal) {
+  const response = await apiFetch(`/conversations/${encodeURIComponent(id)}`, { signal, cache: 'no-store' })
+  return readConversationResponse<ConversationTranscript>(response, 'open this chat')
+}
+
+export async function createConversation(signal: AbortSignal) {
+  const response = await postJson('/conversations', undefined, signal)
+  return readConversationResponse<ConversationSummary>(response, 'create a chat')
 }

@@ -7,6 +7,23 @@ export interface ChatMessage {
 }
 
 export interface ChatChunk {
-  type: 'thinking' | 'answer' | 'done'
+  type: 'thinking' | 'answer' | 'done' | 'error'
   content: string
+}
+
+export interface SendMessage {
+  requestId: string
+  content: string
+}
+
+export interface ConversationSummary {
+  id: string
+  updatedAt: string
+  firstPrompt: string | null
+}
+
+export interface ConversationTranscript {
+  id: string
+  updatedAt: string
+  turns: { requestId: string; prompt: string; answer: string | null }[]
 }
