@@ -1,3 +1,6 @@
+using Dot.Data;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Dot.Config;
 using Dot.Providers;
 using Dot.Services;
@@ -6,8 +9,31 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<DotDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("Dot")
+        ?? throw new InvalidOperationException("Set ConnectionStrings:Dot to a PostgreSQL connection string.");
+    options.UseNpgsql(connectionString);
+});
+builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 12;
+})
+    .AddEntityFrameworkStores<DotDbContext>();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+});
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+});
 
 
 var groqApiKey = builder.Configuration["GROQ_API_KEY"];
@@ -45,6 +71,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

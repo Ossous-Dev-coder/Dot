@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { SessionExpiredError } from '../services/api'
 import { streamReply } from '../services/chatService'
 import type { ChatMessage } from '../types/chat'
 
-export function useChat() {
+export function useChat(onSessionExpired: () => void) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [liveReply, setLiveReply] = useState<ChatMessage | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +39,8 @@ export function useChat() {
       setMessages([...history, reply])
     } catch (error) {
       if (activeRequest.current === controller) {
-        setError(error instanceof Error ? error.message : 'Something went wrong. Try again.')
+        if (error instanceof SessionExpiredError) onSessionExpired()
+        else setError(error instanceof Error ? error.message : 'Something went wrong. Try again.')
       }
     } finally {
       if (activeRequest.current === controller) {
@@ -60,13 +62,20 @@ export function useChat() {
     if (error) void sendHistory(messages)
   }
 
+  function cancel() {
+    if (activeRequest.current) {
+      activeRequest.current.abort()
+      activeRequest.current = null
+      setLiveReply(null)
+      setError('Reply canceled. Try again.')
+    }
+  }
+
   function reset() {
-    activeRequest.current?.abort()
-    activeRequest.current = null
+    cancel()
     setMessages([])
-    setLiveReply(null)
     setError(null)
   }
 
-  return { messages, liveReply, error, send, retry, reset }
+  return { messages, liveReply, error, send, retry, reset, cancel }
 }

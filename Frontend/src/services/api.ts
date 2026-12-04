@@ -1,0 +1,27 @@
+const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+
+export class SessionExpiredError extends Error {}
+
+export async function apiFetch(path: string, options?: RequestInit) {
+  try {
+    return await fetch(`${baseUrl}/api${path}`, {
+      credentials: 'include',
+      redirect: 'error',
+      ...options,
+    })
+  } catch (error) {
+    if (options?.signal?.aborted) throw error
+    throw new Error('Could not reach Dot. Check your connection and try again.', { cause: error })
+  }
+}
+
+export async function postJson(path: string, body?: unknown, signal?: AbortSignal, accept = 'application/json') {
+  const csrf = await apiFetch('/auth/csrf', { signal })
+  if (!csrf.ok) throw new Error(`Could not prepare the request (HTTP ${csrf.status}). Try again.`)
+  const { token } = await csrf.json()
+  if (typeof token !== 'string' || !token) throw new Error('Dot returned an invalid security token. Try again.')
+
+  const headers = new Headers({ Accept: accept, 'X-CSRF-TOKEN': token })
+  if (body !== undefined) headers.set('Content-Type', 'application/json')
+  return apiFetch(path, { method: 'POST', headers, body: JSON.stringify(body), signal })
+}

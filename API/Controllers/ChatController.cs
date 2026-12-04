@@ -1,10 +1,13 @@
-﻿using Dot.DTOs;
+using Dot.DTOs;
 using Dot.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Dot.Controllers
 {
 	[ApiController]
+	[Authorize]
+	[AutoValidateAntiforgeryToken]
 	[Route("api/[controller]")]
 	public class ChatController : ControllerBase
 	{

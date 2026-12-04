@@ -1,6 +1,6 @@
 import type { ChatChunk, ChatMessage } from '../types/chat'
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+import { postJson, SessionExpiredError } from './api'
 const interrupted = 'Dot’s reply was interrupted. Try again.'
 
 function parseChunk(data: string): ChatChunk {
@@ -25,18 +25,13 @@ export async function* streamReply(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<ChatChunk> {
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}/api/chat/stream`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify({ messages: messages.map(({ role, content }) => ({ role, content })) }),
-      signal,
-    })
-  } catch (error) {
-    if (signal.aborted) throw error
-    throw new Error('Could not reach Dot. Check your connection and try again.', { cause: error })
-  }
+  const response = await postJson(
+    '/chat/stream',
+    { messages: messages.map(({ role, content }) => ({ role, content })) },
+    signal,
+    'text/event-stream',
+  )
+  if (response.status === 401) throw new SessionExpiredError()
 
   if (!response.ok) {
     const detail = response.status >= 500 ? 'Dot is having trouble responding' : 'Dot could not accept this request'
