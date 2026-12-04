@@ -1,9 +1,8 @@
 import { PanelLeft, Plus } from 'lucide-react'
 import { Button } from '../ui/button'
 
-export function ChatHeader({ onReset, onSignOut, signingOut, historyOpen, onToggleHistory }: {
+export function ChatHeader({ onReset, signingOut, historyOpen, onToggleHistory }: {
   onReset: () => void
-  onSignOut: () => void
   signingOut: boolean
   historyOpen: boolean
   onToggleHistory: () => void
@@ -20,7 +19,6 @@ export function ChatHeader({ onReset, onSignOut, signingOut, historyOpen, onTogg
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="outline" className="h-11" disabled={signingOut} onClick={onReset}><Plus aria-hidden="true" />New chat</Button>
-        <Button variant="ghost" className="h-11" disabled={signingOut} onClick={onSignOut}>{signingOut ? 'Signing out…' : 'Sign out'}</Button>
       </div>
     </header>
   )

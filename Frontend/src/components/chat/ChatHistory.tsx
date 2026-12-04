@@ -53,9 +53,9 @@ export function ChatHistory({ activeId, replying, onOpen, onSessionExpired }: {
             {page.items.map(({ id, firstPrompt }) => (
               <li key={id}>
                 <Button
-                  variant={activeId === id ? 'outline' : 'ghost'}
+                  variant="outline"
                   aria-current={activeId === id ? 'true' : undefined}
-                  className="min-h-11 w-full min-w-0 justify-start"
+                  className="min-h-11 w-full min-w-0 justify-start aria-[current=true]:border-primary aria-[current=true]:bg-raised"
                   onClick={() => onOpen(id)}
                 >
                   <span className="truncate">{firstPrompt || 'Untitled chat'}</span>

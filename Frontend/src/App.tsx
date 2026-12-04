@@ -62,7 +62,6 @@ function Chat({ onSessionExpired, onSignedOut }: { onSessionExpired: () => void;
   async function leaveChat() {
     if (signingOut) return
     chat.cancel()
-    setHistoryOpen(false)
     setSigningOut(true)
     setSignOutError('')
     try {
@@ -97,19 +96,25 @@ function Chat({ onSessionExpired, onSignedOut }: { onSessionExpired: () => void;
     <div className={historyOpen ? 'app-shell history-open' : 'app-shell'}>
       <ChatHeader
         onReset={newChat}
-        onSignOut={leaveChat}
         signingOut={signingOut}
         historyOpen={historyOpen}
         onToggleHistory={() => setHistoryOpen((open) => !open)}
       />
       <aside id="chat-history" className="chat-sidebar" aria-labelledby="chat-history-title" hidden={!historyOpen}>
-        <h2 id="chat-history-title" className="mb-3 px-2 text-sm font-semibold">Chats</h2>
-        {historyOpen && (
-          <ChatHistory activeId={chat.conversationId} replying={Boolean(liveReply)} onOpen={openChat} onSessionExpired={onSessionExpired} />
-        )}
+        <div className="min-h-0 overflow-y-auto overscroll-contain p-3" inert={signingOut}>
+          <h2 id="chat-history-title" className="mb-3 px-2 text-sm font-semibold">Chats</h2>
+          {historyOpen && (
+            <ChatHistory activeId={chat.conversationId} replying={Boolean(liveReply)} onOpen={openChat} onSessionExpired={onSessionExpired} />
+          )}
+        </div>
+        <div className="space-y-2 border-t border-line p-3">
+          {signOutError && <p role="alert" className="text-sm text-rose-200">{signOutError}</p>}
+          <Button variant="ghost" className="min-h-11 w-full justify-start" disabled={signingOut} onClick={leaveChat}>
+            {signingOut ? 'Signing out…' : 'Sign out'}
+          </Button>
+        </div>
       </aside>
       <main ref={main} tabIndex={-1} className="chat-main" aria-label="Popuq chat">
-        {signOutError && <p role="alert" className="mx-auto mt-4 text-sm text-rose-200">{signOutError}</p>}
         {opening && <p role="status" className="mx-auto mt-4 text-sm">Opening chat…</p>}
         {openError && (
           <div className="mx-auto mt-4 flex flex-wrap items-center gap-3 px-4">
