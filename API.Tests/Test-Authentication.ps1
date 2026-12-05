@@ -43,8 +43,10 @@ function Invoke-Api {
 }
 
 $null = Invoke-Api /api/auth/me 401
-$null = Invoke-Api /api/chat 401 POST @{ messages = @() }
-$null = Invoke-Api /api/chat/stream 401 POST @{ messages = @() }
+$anonymousConversationPath = "/api/conversations/$([guid]::NewGuid())"
+$anonymousMessage = @{ requestId = [guid]::NewGuid(); content = 'Anonymous message' }
+$null = Invoke-Api "$anonymousConversationPath/messages" 401 POST $anonymousMessage
+$null = Invoke-Api "$anonymousConversationPath/messages/stream" 401 POST $anonymousMessage
 $credentials = @{ email = $email; password = $password }
 $null = Invoke-Api /api/auth/register 400 POST $credentials
 
@@ -61,14 +63,14 @@ if ($account.email -ne $email -or !$account.id -or $account.PSObject.Properties[
 
 $null = Invoke-Api /api/auth/logout 400 POST
 $csrf = (Invoke-Api /api/auth/csrf 200).Content | ConvertFrom-Json
-$rejectedChat = Invoke-Api /api/chat/stream 400 POST @{ messages = @() } $csrf.token
-if ($rejectedChat.Content -notmatch 'Message cannot be empty') {
-    throw 'The authenticated stream request did not reach chat input validation.'
-}
-
 $null = Invoke-Api /api/conversations 400 POST
 $conversation = (Invoke-Api /api/conversations 201 POST @{} $csrf.token).Content | ConvertFrom-Json
 $conversationPath = "/api/conversations/$($conversation.id)"
+$invalidMessage = @{ requestId = [guid]::NewGuid(); content = ' ' }
+$rejectedMessage = Invoke-Api "$conversationPath/messages/stream" 400 POST $invalidMessage $csrf.token
+if ($rejectedMessage.Content -notmatch 'A request ID and message content are required') {
+    throw 'The authenticated stream request did not reach conversation message validation.'
+}
 $transcript = (Invoke-Api $conversationPath 200).Content | ConvertFrom-Json
 $history = (Invoke-Api /api/conversations 200).Content | ConvertFrom-Json
 if (!$conversation.id -or $transcript.id -ne $conversation.id -or $transcript.turns.Count -ne 0 -or
