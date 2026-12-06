@@ -22,9 +22,9 @@ jobs:
       with: 
         dotnet-version: "10.0.x"
 
-    - run: dotnet restor Dot.slnx
+    - run: dotnet restore Dot.slnx
     - run: dotnet build Dot.slnx --configuration Release --no-restore
-    - run: dotnet Dot.slnx --configuration Release --no-build
+    - run: dotnet test Dot.slnx --configuration Release --no-build
   
 
   frontend:
